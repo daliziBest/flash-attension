@@ -7,12 +7,23 @@ import torch
 import torch.nn.functional as F   # PyTorch 函数式 API，包含 scaled_dot_product_attention
 from torch.nn.attention import SDPBackend, sdpa_kernel    # SDPA 后端选择器
 from triton.testing import do_bench
+from torch.utils.cpp_extension import load  # 动态编译加载 CUDA/C++ 扩展
 
 try:
     from flash_attn import flash_attn_func
 except ImportError:
     flash_attn_func = None
 
+
+# 获取当前目录（不包含文件名），也是Path对象
+CURRENT_DIR = Path(__file__).parent
+# 编译 CUDA/C++ 源码并将其加载为 Python 可调用的模块
+module = load(
+    "my_ext",   # 共享库名称
+    sources=list(CURRENT_DIR.glob("attention*")),  # 匹配所有 attention* 文件，glob返回的是生成器对象
+    extra_cuda_cflags=["-lineinfo", "--ptxas-options=-v"],   # load会自动根据当前GPU架构添加-arch
+    verbose=True,  # 打印详细编译信息
+)
 
 def main():
     parser = argparse.ArgumentParser()
@@ -48,9 +59,9 @@ def main():
             with sdpa_kernel([SDPBackend.CUDNN_ATTENTION]):
                 F.scaled_dot_product_attention(Q, K, V)
 
-        # 保留用于后续kernel
         else:
-            return
+            f = getattr(module, f"sdpa_v{args.profile}")
+            f(Q, K, V)
 
         torch.cuda.synchronize()
         return
@@ -89,6 +100,15 @@ def main():
             K.transpose(1, 2),
             V.transpose(1, 2),
         )
+
+    for i in range(1):
+        f = getattr(module, f"sdpa_v{i + 1}")
+        # 校验
+        out = f(Q, K, V)
+        print(out_ref.flatten()[:30])
+        print(out.flatten()[:30])
+        torch.testing.assert_close(out, out_ref)
+        bench_and_print(f, f"v{i + 1}", Q, K, V)
 
     # 将benchmark结果以markdown表格形式展示
     df = pd.DataFrame(results, columns=["Kernel", "Latency (ms)", "TFLOPS", "% SOL"])
