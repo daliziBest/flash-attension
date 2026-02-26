@@ -105,8 +105,6 @@ def main():
         f = getattr(module, f"sdpa_v{i + 1}")
         # 校验
         out = f(Q, K, V)
-        print(out_ref.flatten()[:30])
-        print(out.flatten()[:30])
         torch.testing.assert_close(out, out_ref)
         bench_and_print(f, f"v{i + 1}", Q, K, V)
 

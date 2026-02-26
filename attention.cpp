@@ -33,8 +33,8 @@ at::Tensor sdpa(
   auto K_ptr = reinterpret_cast<const nv_bfloat16 *>(K.data_ptr());
   auto V_ptr = reinterpret_cast<const nv_bfloat16 *>(V.data_ptr());
 
-  // at::Tensor O = at::empty_like(Q);
-  at::Tensor O = at::zeros_like(Q);
+  at::Tensor O = at::empty_like(Q);   // O(1)
+  // at::Tensor O = at::zeros_like(Q);   // O(N)
   auto O_ptr = reinterpret_cast<nv_bfloat16 *>(O.data_ptr());
   
 
