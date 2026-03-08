@@ -14,7 +14,7 @@ mma_n = 8
 mma_k = 16
 bf16_size = 2
 
-block_q_set = [64, 128, 256, 512]
+block_q_set = [64, 128, 256]
 block_kv_set = [32, 64, 128, 256]
 num_warps_set = [2, 4, 8]
 
@@ -59,7 +59,7 @@ for block_q in block_q_set:
                 extra_cuda_cflags=[f"-Dblock_q={block_q}", f"-Dblock_kv={block_kv}", f"-Dnum_warps={num_warps}"], 
                 verbose=False,
             )
-            f = getattr(module, f"sdpa_v1")
+            f = getattr(module, f"sdpa_v2")
           
 
             def bench_and_print(f, name, *args):

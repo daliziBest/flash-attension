@@ -3,7 +3,7 @@
 #endif
 
 #ifndef block_kv
-#define block_kv 64
+#define block_kv 32
 #endif
 
 #ifndef num_warps

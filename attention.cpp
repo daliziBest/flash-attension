@@ -13,6 +13,7 @@ using AttentionFn = void(
   int dim);
 
 AttentionFn attention_v1;
+AttentionFn attention_v2;
 
 
 
@@ -47,4 +48,5 @@ at::Tensor sdpa(
 // 绑定
 PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
   m.def("sdpa_v1", &sdpa<attention_v1>);
+  m.def("sdpa_v2", &sdpa<attention_v2>);
 }
