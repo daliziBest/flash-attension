@@ -24,7 +24,7 @@ For bs=4, num\_heads=8, len\_query=4096, len\_kv = 8192.      RTX 5090 @ 400W, c
 
 ## profile
 
-`sudo $(which ncu) --set full --import-source yes -o v1 ../myenv/bin/python  main.py --profile 1`
+`sudo $(which ncu) --set full --import-source yes -f -o v1 ../myenv/bin/python  main.py --profile 1`
 
 ## version1
 
@@ -64,3 +64,5 @@ for kv_block
 
 ### bank conflict 图示
 ![bank conflict 图示](bank_conflict.png)
+
+## version3
