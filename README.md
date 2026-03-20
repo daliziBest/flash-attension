@@ -10,11 +10,13 @@ For bs=4, num\_heads=8, len\_query=4096, len\_kv = 8192.      RTX 5090 @ 400W, c
 
 | Kernel           |   Latency (ms) |   TFLOPS |   % SOL |
 |:-----------------|---------------:|---------:|--------:|
-| F.sdpa() - FA    |         3.2932 |   166.94 |   79.68 |
+| F.sdpa() - FA    |         3.2937 |   166.91 |   79.67 |
 | F.sdpa() - CuDNN |         3.0034 |   183.04 |   87.37 |
-| flash-attn       |         3.2251 |   170.46 |   81.37 |
-| v1               |         4.1227 |   133.35 |   63.65 |
+| flash-attn       |         3.2297 |   170.22 |   81.25 |
+| v1               |         4.1216 |   133.38 |   63.67 |
 | v2               |         3.2082 |   171.36 |   81.79 |
+| v3               |         3.046  |   180.49 |   86.15 |
+
 
 
 
@@ -66,3 +68,37 @@ for kv_block
 ![bank conflict 图示](bank_conflict.png)
 
 ## version3
+overlap load and computation
+### 1-way prefetch in flight  核心代码结构
+```
+load_K(0)
+for i in Iter_Count
+   wait_group 0
+   __syncthreads()
+   load_V(i)
+   // computation K, 1-way prefetch in flight
+   ....
+
+
+   wait_group 0
+   __syncthreads()
+   load_K(i + 1)
+   // computation V, 1-way prefetch in flight
+```
+### 2-way prefetch in flight  核心代码结构
+```
+load_K(0)
+load_V(0)
+for i in Iter_Count
+   wait_group 1
+   __syncthreads()
+   load_K(i + 1)
+   // computation K, 2-way prefetch in flight
+   ....
+
+
+   wait_group 1
+   __syncthreads()
+   load_V(i + 1)
+   // computation V, 2-way prefetch in flight
+```

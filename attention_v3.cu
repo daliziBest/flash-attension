@@ -100,14 +100,32 @@ void attention_v3_kernel(
   }
   __syncthreads();  // 同步完成，K可覆写Q
 
-  // kv循环
-  for (int off_kv = 0; off_kv < len_kv; off_kv += BLOCK_KV) {
-    // load K [BLOCK_KV, DIM]
-    global_to_shared_swizzle<BLOCK_KV, DIM, TB_SIZE>(K_smem, K, DIM, tid);
+  const int num_kv_iter = cdiv(len_kv, BLOCK_KV);
+  // prefetch 第kv_id 迭代用的K
+  auto load_K = [&](int kv_id) {
+    if (kv_id < num_kv_iter) {
+      global_to_shared_swizzle<BLOCK_KV, DIM, TB_SIZE>(K_smem, K, DIM, tid);
+      K += BLOCK_KV * DIM;
+    }
+    // 放在循环外，kv_id = num_kv_iter也会commit，保持循环不变性，让外部代码更简洁
     asm volatile("cp.async.commit_group;");
-    asm volatile("cp.async.wait_all;");
-    __syncthreads();
+  };
+  // prefetch 第kv_id 迭代用的V
+  auto load_V = [&](int kv_id) {
+    if (kv_id < num_kv_iter) {
+      global_to_shared_swizzle<BLOCK_KV, DIM, TB_SIZE>(V_smem, V, DIM, tid);
+      V += BLOCK_KV * DIM;
+    }
+    asm volatile("cp.async.commit_group;");
+  };
 
+
+  load_K(0);
+  // kv循环
+  for (int kv_id = 0; kv_id < num_kv_iter; kv_id++) {
+    asm volatile("cp.async.wait_group 0;");
+    __syncthreads();
+    load_V(kv_id);
     // load K from shared -> registers  这里不用trans
     for (int mma_id_kv = 0; mma_id_kv < BLOCK_KV / MMA_N; mma_id_kv++) {
       for (int mma_id_d = 0; mma_id_d < DIM / MMA_K; mma_id_d++) {
@@ -209,11 +227,9 @@ void attention_v3_kernel(
     }
 
 
-    // load V [BLOCK_KV, DIM]
-    global_to_shared_swizzle<BLOCK_KV, DIM, TB_SIZE>(V_smem, V, DIM, tid);
-    asm volatile("cp.async.commit_group;");
-    asm volatile("cp.async.wait_all;");
+    asm volatile("cp.async.wait_group 0;");
     __syncthreads();
+    load_K(kv_id + 1);
 
     // load V from shared -> registers
     for (int mma_id_kv = 0; mma_id_kv < BLOCK_KV / MMA_K; mma_id_kv++) {
@@ -239,9 +255,6 @@ void attention_v3_kernel(
         }
       }
     }
-
-    K += BLOCK_KV * DIM;
-    V += BLOCK_KV * DIM;
   }
 
   // compensate O
@@ -294,7 +307,7 @@ void attention_v3(
 
   
   // 启动kernel
-  auto kernel = attention_v2_kernel<block_q, block_kv, DIM, num_warps>;
+  auto kernel = attention_v3_kernel<block_q, block_kv, DIM, num_warps>;
   if (SMEM_SIZE > 48000)
     CUDA_CHECK(cudaFuncSetAttribute(kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, SMEM_SIZE));
   kernel<<<NUM_BLOCKS, TB_SIZE, SMEM_SIZE>>>(Q, K, V, O, bs, len_q, len_kv);

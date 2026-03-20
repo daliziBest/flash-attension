@@ -106,6 +106,7 @@ def main():
         # 校验
         out = f(Q, K, V)
         torch.testing.assert_close(out, out_ref)
+        print(f"v{i + 1} assert_close OK")
         bench_and_print(f, f"v{i + 1}", Q, K, V)
 
     # 将benchmark结果以markdown表格形式展示
