@@ -101,7 +101,7 @@ def main():
             V.transpose(1, 2),
         )
 
-    for i in range(3):
+    for i in range(4):
         f = getattr(module, f"sdpa_v{i + 1}")
         # 校验
         out = f(Q, K, V)

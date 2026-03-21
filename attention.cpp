@@ -15,6 +15,7 @@ using AttentionFn = void(
 AttentionFn attention_v1;
 AttentionFn attention_v2;
 AttentionFn attention_v3;
+AttentionFn attention_v4;
 
 
 
@@ -51,4 +52,5 @@ PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
   m.def("sdpa_v1", &sdpa<attention_v1>);
   m.def("sdpa_v2", &sdpa<attention_v2>);
   m.def("sdpa_v3", &sdpa<attention_v3>);
+  m.def("sdpa_v4", &sdpa<attention_v4>);
 }
