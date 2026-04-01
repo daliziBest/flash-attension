@@ -45,8 +45,8 @@ for block_q in block_q_set:
             if warp_q % mma_m != 0 or block_kv % mma_n != 0 or block_kv % mma_k != 0:
                 results.append([f"{block_q}, {block_kv}, {num_warps}", "invalid 3"])
                 continue
-            # if max(block_q, block_kv * 2) * dim * bf16_size > 99328:   # v1 v2 v3
-            if max(block_q, block_kv * 3) * dim * bf16_size > 99328:  # v3
+            if max(block_q, block_kv * 2) * dim * bf16_size > 99328:   # v1 v2 v3
+            # if max(block_q, block_kv * 3) * dim * bf16_size > 99328:  # v3-prefetch2
                 results.append([f"{block_q}, {block_kv}, {num_warps}", "invalid 4"])
                 continue
 

@@ -127,15 +127,16 @@ void attention_v4_kernel(
     __syncthreads();
     load_V(kv_id);
     // load K from shared -> registers  这里不用trans
-    for (int mma_id_kv = 0; mma_id_kv < BLOCK_KV / MMA_N; mma_id_kv++) {
+    for (int mma_id_kv = 0; mma_id_kv < BLOCK_KV / MMA_N; mma_id_kv += 2) {
       for (int mma_id_d = 0; mma_id_d < DIM / MMA_K; mma_id_d++) {
-        int row_off = mma_id_kv * MMA_N + (lane_id % 8);
-        int col_off = mma_id_d * MMA_K + lane_id / 8 * 8;
+        int row_off = mma_id_kv * MMA_N + (lane_id % 16);
+        int col_off = mma_id_d * MMA_K + lane_id / 16 * 8;
         uint32_t offset = row_off * DIM + col_off;
         uint32_t addr = K_smem + swizzle<DIM * sizeof(nv_bfloat16)>(offset * sizeof(nv_bfloat16));
-        auto regs = K_rmem[mma_id_kv][mma_id_d];
-        asm volatile("ldmatrix.sync.aligned.m8n8.x2.shared.b16 {%0, %1}, [%2];"
-            : "=r"(regs[0]), "=r"(regs[1])
+        auto regs1 = K_rmem[mma_id_kv][mma_id_d];
+        auto regs2 = K_rmem[mma_id_kv + 1][mma_id_d];
+        asm volatile("ldmatrix.sync.aligned.m8n8.x4.shared.b16 {%0, %1, %2, %3}, [%4];"
+            : "=r"(regs1[0]), "=r"(regs2[0]), "=r"(regs1[1]), "=r"(regs2[1])
             : "r"(addr));
       }
     }
@@ -233,14 +234,15 @@ void attention_v4_kernel(
 
     // load V from shared -> registers
     for (int mma_id_kv = 0; mma_id_kv < BLOCK_KV / MMA_K; mma_id_kv++) {
-      for (int mma_id_d = 0; mma_id_d < DIM / MMA_N; mma_id_d++) {
+      for (int mma_id_d = 0; mma_id_d < DIM / MMA_N; mma_id_d += 2) {
         int row_off = mma_id_kv * MMA_K + lane_id % 16;
-        int col_off = mma_id_d * MMA_N;
+        int col_off = mma_id_d * MMA_N + (lane_id / 16) * 8;
         uint32_t offset = row_off * DIM + col_off;
         uint32_t addr = V_smem + swizzle<DIM * sizeof(nv_bfloat16)>(offset * sizeof(nv_bfloat16));
-        auto regs = V_rmem[mma_id_kv][mma_id_d];
-        asm volatile("ldmatrix.sync.aligned.m8n8.x2.trans.shared.b16 {%0, %1}, [%2];"
-              : "=r"(regs[0]), "=r"(regs[1])
+        auto regs1 = V_rmem[mma_id_kv][mma_id_d];
+        auto regs2 = V_rmem[mma_id_kv][mma_id_d + 1];
+        asm volatile("ldmatrix.sync.aligned.m8n8.x4.trans.shared.b16 {%0, %1, %2, %3}, [%4];"
+              : "=r"(regs1[0]), "=r"(regs1[1]), "=r"(regs2[0]), "=r"(regs2[1])
               : "r"(addr));
       }
     }

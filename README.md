@@ -17,6 +17,7 @@ For bs=4, num\_heads=8, len\_query=4096, len\_kv = 8192.      RTX 5090 @ 400W, c
 | v2               |         3.2082 |   171.36 |   81.79 |
 | v3 (1-way)       |         3.046  |   180.49 |   86.15 |
 | v3 (2-way)       |         3.1447 |   174.82 |   83.45 |
+| v4               |         2.9757 |   184.75 |   88.18 |
 
 
 
@@ -104,3 +105,5 @@ for i in Iter_Count
    load_V(i + 1)
    // computation V, 2-way prefetch in flight
 ```
+## version4
+ldmatrix k and v   x2->x4
