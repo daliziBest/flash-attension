@@ -72,6 +72,10 @@ for kv_block
 
 ## version3
 overlap load and computation
+### 解决方案记录
+
+- [overlap随笔](https://zhuanlan.zhihu.com/p/2034623570911958738)
+
 ### 1-way prefetch in flight  核心代码结构
 ```
 load_K(0)
